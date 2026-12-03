@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+</style>
+<title>Sana Küçük Bir Oyun</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Caveat:wght@500;600&family=DM+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: sol tarafta 4x4 kart tahtası, sağda açılan notlar; telefonda alt alta. Son not tamamlanınca mektup açılır. */
+  :root {
+    --bg: #f4effb;
+    --surface: #ffffff;
+    --fg: #231536;
+    --muted: #675680;
+    --accent: #6d3bd2;
+    --on-accent: #ffffff;
+    --accent-soft: #e3d6fa;
+    --back: #43267f;
+    --back-ink: #a083e6;
+    --line: #dccff2;
+    --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --font-body: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #150e24;
+      --surface: #211535;
+      --fg: #f1eafb;
+      --muted: #b3a2d0;
+      --accent: #a98bff;
+      --on-accent: #1b0f33;
+      --accent-soft: #382358;
+      --back: #4b2d88;
+      --back-ink: #b79cff;
+      --line: #35254f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #150e24;
+    --surface: #211535;
+    --fg: #f1eafb;
+    --muted: #b3a2d0;
+    --accent: #a98bff;
+    --on-accent: #1b0f33;
+    --accent-soft: #382358;
+    --back: #4b2d88;
+    --back-ink: #b79cff;
+    --line: #35254f;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 960px; margin-inline: auto; display: grid; gap: 28px; }
+
+  header h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2rem, 7vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  header p { margin: 0.7rem 0 0; color: var(--muted); max-width: 46ch; font-size: 1.0625rem; }
+
+  .layout { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 800px) {
+    .layout { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 56px; align-items: start; }
+  }
+  .game { display: grid; gap: 14px; min-width: 0; }
+
+  .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  .stats { display: flex; gap: 20px; font-variant-numeric: tabular-nums; }
+  .stat { display: flex; flex-direction: column; line-height: 1.15; }
+  .stat span { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .stat strong { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; }
+  .link-btn {
+    font: inherit; font-weight: 600; font-size: 0.9375rem; color: var(--accent);
+    background: none; border: 0; padding: 8px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+  }
+
+  .banner {
+    min-height: 4.75rem;
+    display: flex; align-items: center;
+    padding: 12px 18px;
+    background: var(--accent-soft);
+    border-radius: 14px;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.6rem;
+    line-height: 1.15;
+  }
+  .banner.idle { font-family: var(--font-body); font-weight: 500; font-size: 1rem; color: var(--muted); }
+
+  .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .card {
+    appearance: none; border: 0; padding: 0; background: none; cursor: pointer;
+    aspect-ratio: 1 / 1.1; perspective: 700px; border-radius: 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card:focus-visible, .link-btn:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .inner {
+    position: relative; display: block; width: 100%; height: 100%;
+    transform-style: preserve-3d; transition: transform 0.45s cubic-bezier(.3,.7,.3,1);
+  }
+  .card.open .inner, .card.matched .inner { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    border-radius: 12px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  .face svg { width: 46%; height: auto; }
+  .back { background: var(--back); color: var(--back-ink); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--back-ink) 35%, transparent); }
+  .back svg { width: 34%; }
+  .front {
+    transform: rotateY(180deg);
+    background: var(--surface); color: var(--accent);
+    box-shadow: inset 0 0 0 1.5px var(--line);
+  }
+  .card.matched .front { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+  .card.matched .inner { animation: pop 0.5s ease 0.35s; }
+  @keyframes pop { 40% { transform: rotateY(180deg) scale(1.08); } }
+
+  .notes-head { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .notes-sub { margin: 0 0 14px; color: var(--muted); font-size: 0.9375rem; }
+  .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .note {
+    display: flex; gap: 14px; align-items: center;
+    padding: 12px 14px; border-radius: 12px;
+    border: 1.5px dashed var(--line); color: var(--muted);
+    min-height: 64px;
+  }
+  .note .ico {
+    flex: none; width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center; background: transparent; color: var(--muted);
+    box-shadow: inset 0 0 0 1.5px var(--line);
+  }
+  .note .ico svg { width: 20px; height: 20px; }
+  .note .txt { min-width: 0; overflow-wrap: anywhere; font-size: 0.9375rem; }
+  .note.open {
+    border: 1.5px solid var(--accent-soft); background: var(--surface); color: var(--fg);
+  }
+  .note.open .ico { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+  .note.open .txt { font-family: var(--font-hand); font-weight: 600; font-size: 1.4rem; line-height: 1.15; }
+
+  .letter {
+    background: var(--surface); border-radius: 20px; padding: clamp(22px, 5vw, 40px);
+    box-shadow: 0 0 0 1.5px var(--line);
+    display: grid; gap: 12px; max-width: 62ch; justify-self: start;
+  }
+  .letter[hidden] { display: none; }
+  .letter h2 { font-family: var(--font-display); font-size: clamp(1.7rem, 5.5vw, 2.3rem); margin: 0; letter-spacing: -0.02em; line-height: 1.1; color: var(--accent); text-wrap: balance; }
+  .letter p { margin: 0; font-size: 1.125rem; }
+  .letter .close { font-family: var(--font-hand); font-weight: 600; font-size: 2rem; color: var(--accent); line-height: 1.1; }
+  .btn {
+    justify-self: start; margin-top: 6px;
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: var(--on-accent);
+    border: 0; border-radius: 999px; padding: 12px 22px;
+  }
+  .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .inner { transition: none; }
+    .card.matched .inner { animation: none; }
+  }
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12C19 16.5 12 21 12 21z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><polygon fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" points="12 3 14.6 9 21 9.6 16.2 13.9 17.6 20.2 12 16.9 6.4 20.2 7.8 13.9 3 9.6 9.4 9"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-flower" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="7.5" r="3.2"/><circle cx="16.28" cy="10.61" r="3.2"/><circle cx="14.65" cy="15.64" r="3.2"/><circle cx="9.35" cy="15.64" r="3.2"/><circle cx="7.72" cy="10.61" r="3.2"/></g><circle cx="12" cy="12.4" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-cup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M15.5 11h1.5a2.5 2.5 0 0 1 0 5h-1.8"/><path d="M8.5 3.5v3M11.5 3.5v3"/></g></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="16" r="2.2"/></g></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.5" r="4"/><path d="M11 12.5 20 3.5M16.5 7l3 3"/></g></symbol>
+    <symbol id="i-plane" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 3 10.5l7 3 3 7z"/><path d="M10 13.5 21 3"/></g></symbol>
+  </defs>
+</svg>
+
+<canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+  </header>
+
+  <div class="layout">
+    <section class="game" aria-label="Eşleştirme oyunu">
+      <div class="status">
+        <div class="stats">
+          <div class="stat"><span>Hamle</span><strong id="moves">0</strong></div>
+          <div class="stat"><span>Eşleşme</span><strong id="pairs">0 / 8</strong></div>
+        </div>
+        <button class="link-btn" id="restart" type="button">Yeniden başla</button>
+      </div>
+      <div class="banner idle" id="banner" aria-live="polite"></div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section aria-label="Açılan notlar">
+      <h2 class="notes-head">Senin için notlar</h2>
+      <p class="notes-sub">Bir çifti bulunca notu açılır.</p>
+      <ul class="notes" id="notes"></ul>
+    </section>
+  </div>
+
+  <section class="letter" id="letter" hidden aria-live="polite">
+    <h2 id="letter-title"></h2>
+    <div id="letter-body" style="display:grid;gap:12px"></div>
+    <p class="close" id="letter-close"></p>
+    <button class="btn" id="again" type="button">Bir daha oyna</button>
+  </section>
+</div>
+
+<script>
+  // Metinleri buradan değiştir. Sıra, kartların ve notların eşleşme sırasıdır.
+  const CONFIG = {
+    to: "Sevgilim",
+    from: "",
+    intro: "Aynı olan iki kartı bul. Her eşleşme, senin için yazdığım bir notu açar.",
+    idle: "Bir kart seç.",
+    letterTitle: "3 Aralık Dünya Engelliler Günü kutlu olsun.",
+    letter: [
+      "Bütün kartları buldun, bütün notları açtın.",
+      "Bu oyunu sana kendi ellerimle yaptım. Büyük bir hediye değil, ama içindeki her cümle gerçek.",
+      "İyi ki varsın, iyi ki benimlesin."
+    ],
+    closing: "Seni seviyorum.",
+    pairs: [
+      { id: "heart",  name: "Kalp",       note: "Seni düşündüğümde gün kendiliğinden güzelleşiyor." },
+      { id: "star",   name: "Yıldız",     note: "Kalabalıkta bile gözüm hep seni arıyor." },
+      { id: "moon",   name: "Ay",         note: "Gece ne kadar uzun olursa olsun, seninle sabah gibi." },
+      { id: "flower", name: "Çiçek",      note: "Gülüşün en sevdiğim çiçekten bile güzel." },
+      { id: "cup",    name: "Fincan",     note: "Seninle içilen sıradan bir kahve bile bana yetiyor." },
+      { id: "note",   name: "Nota",       note: "Sesin, en sevdiğim şarkıdan daha iyi geliyor." },
+      { id: "key",    name: "Anahtar",    note: "Kalbimin anahtarı sende, geri istemiyorum." },
+      { id: "plane",  name: "Kağıt uçak", note: "Nereye gidersek gidelim, yeter ki yanımda sen ol." }
+    ]
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const board = $("board"), banner = $("banner"), notesEl = $("notes");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const svg = (id) => '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+
+  let first = null, locked = false, moves = 0, found = 0, timer = null;
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function setBanner(text, idle) {
+    banner.textContent = text;
+    banner.classList.toggle("idle", !!idle);
+  }
+
+  function renderNotes() {
+    notesEl.innerHTML = "";
+    CONFIG.pairs.forEach((p) => {
+      const li = document.createElement("li");
+      li.className = "note";
+      li.id = "note-" + p.id;
+      li.innerHTML = '<span class="ico">' + svg(p.id) + '</span><span class="txt">' + p.name + " çiftini bul.</span>";
+      notesEl.appendChild(li);
+    });
+  }
+
+  function newGame() {
+    clearTimeout(timer);
+    stopConfetti();
+    first = null; locked = false; moves = 0; found = 0;
+    $("moves").textContent = "0";
+    $("pairs").textContent = "0 / " + CONFIG.pairs.length;
+    $("letter").hidden = true;
+    setBanner(CONFIG.idle, true);
+    renderNotes();
+
+    const deck = shuffle(CONFIG.pairs.flatMap((p) => [p, p]));
+    board.innerHTML = "";
+    deck.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "card";
+      b.dataset.key = p.id;
+      b.setAttribute("aria-label", "Kapalı kart " + (i + 1));
+      b.innerHTML = '<span class="inner"><span class="face back">' + svg("back") + '</span><span class="face front">' + svg(p.id) + "</span></span>";
+      b.addEventListener("click", () => flip(b, i));
+      board.appendChild(b);
+    });
+  }
+
+  function flip(card, i) {
+    if (locked || card.classList.contains("open") || card.classList.contains("matched")) return;
+    const p = CONFIG.pairs.find((x) => x.id === card.dataset.key);
+    card.classList.add("open");
+    card.setAttribute("aria-label", p.name + " kartı");
+
+    if (!first) { first = card; return; }
+
+    moves++;
+    $("moves").textContent = moves;
+    const a = first; first = null;
+
+    if (a.dataset.key === card.dataset.key) {
+      [a, card].forEach((c) => { c.classList.remove("open"); c.classList.add("matched"); });
+      found++;
+      $("pairs").textContent = found + " / " + CONFIG.pairs.length;
+      unlock(p);
+      if (found === CONFIG.pairs.length) setTimeout(win, 900);
+    } else {
+      locked = true;
+      timer = setTimeout(() => {
+        [a, card].forEach((c, k) => {
+          c.classList.remove("open");
+          c.setAttribute("aria-label", "Kapalı kart");
+        });
+        locked = false;
+      }, 800);
+    }
+  }
+
+  function unlock(p) {
+    setBanner(p.note, false);
+    const li = $("note-" + p.id);
+    li.classList.add("open");
+    li.querySelector(".txt").textContent = p.note;
+  }
+
+  function win() {
+    setBanner("Hepsini buldun.", false);
+    $("letter-title").textContent = CONFIG.letterTitle;
+    $("letter-body").innerHTML = "";
+    CONFIG.letter.forEach((t) => {
+      const el = document.createElement("p");
+      el.textContent = t;
+      $("letter-body").appendChild(el);
+    });
+    $("letter-close").textContent = CONFIG.closing + (CONFIG.from ? " " + CONFIG.from : "");
+    $("letter").hidden = false;
+    $("letter").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    burst();
+  }
+
+  // Konfeti: iki alt köşeden atış ve yukarıdan yağmur.
+  let confettiFrame = 0;
+  function stopConfetti() {
+    cancelAnimationFrame(confettiFrame);
+    const c = $("confetti");
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  }
+
+  function burst() {
+    if (reduceMotion) return;
+    stopConfetti();
+    const c = $("confetti"), ctx = c.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const W = window.innerWidth, H = window.innerHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const css = getComputedStyle(document.documentElement);
+    const colors = ["--accent", "--accent-soft", "--back-ink"]
+      .map((v) => css.getPropertyValue(v).trim())
+      .concat(["#ffc93c", "#ff6fa5", "#4cd7c4", "#b79cff"]);
+    const rnd = (lo, hi) => lo + Math.random() * (hi - lo);
+    const pieces = [];
+    const make = (x, y, vx, vy) => pieces.push({
+      x, y, vx, vy, maxVy: rnd(3, 5.5),
+      w: rnd(6, 11), h: rnd(10, 18), round: Math.random() < 0.3,
+      rot: rnd(0, 6.28), vr: rnd(-0.2, 0.2), tilt: rnd(0, 6.28), vt: rnd(0.05, 0.2),
+      col: colors[Math.floor(Math.random() * colors.length)]
+    });
+    for (let i = 0; i < 70; i++) {
+      make(0, H * 0.8, rnd(4, 11), -rnd(9, 17));
+      make(W, H * 0.8, -rnd(4, 11), -rnd(9, 17));
+    }
+    for (let i = 0; i < 90; i++) make(rnd(0, W), -rnd(10, H * 0.7), rnd(-1, 1), rnd(1, 3));
+
+    const start = performance.now();
+    function frame(t) {
+      ctx.clearRect(0, 0, W, H);
+      let alive = false;
+      pieces.forEach((p) => {
+        p.vx *= 0.985;
+        p.vy = Math.min(p.vy + 0.28, p.maxVy);
+        p.x += p.vx + Math.sin(p.tilt) * 0.6;
+        p.y += p.vy;
+        p.rot += p.vr; p.tilt += p.vt;
+        if (p.y > H + 30) return;
+        alive = true;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, Math.cos(p.tilt));
+        ctx.fillStyle = p.col;
+        if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, 6.283); ctx.fill(); }
+        else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      if (alive && t - start < 9000) confettiFrame = requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, W, H);
+    }
+    confettiFrame = requestAnimationFrame(frame);
+  }
+
+  $("title").textContent = CONFIG.to + ", bir oyun var.";
+  $("intro").textContent = CONFIG.intro;
+  $("restart").addEventListener("click", newGame);
+  $("again").addEventListener("click", () => { newGame(); window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }); });
+  newGame();
+</script>
+</body>
+</html>
